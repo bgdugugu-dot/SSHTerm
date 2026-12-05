@@ -177,8 +177,20 @@ final class SSHSession: NSObject, TerminalViewDelegate {
         writer = nil
         client = nil
         task = nil
-        if let error {
-            let message = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+        let raw = error.map { String(describing: $0) } ?? ""
+        if let error, !raw.lowercased().contains("alreadyclosed"), !raw.lowercased().contains("already closed") {
+            let message: String
+            if raw.contains("allAuthenticationOptionsFailed") {
+                message = "Login failed: wrong username, password or key. Edit the host to fix it."
+            } else if let localized = (error as? LocalizedError)?.errorDescription {
+                message = localized
+            } else if raw.lowercased().contains("connectionrefused") || raw.lowercased().contains("connection refused") {
+                message = "Connection refused: is the server on and SSH running on this port?"
+            } else if raw.lowercased().contains("timeout") || raw.lowercased().contains("timedout") {
+                message = "Connection timed out: check the IP and your internet."
+            } else {
+                message = raw
+            }
             print(to: "\r\n\u{1b}[31m✖ \(message)\u{1b}[0m\r\n")
         } else {
             print(to: "\r\n\u{1b}[33m[Connection closed]\u{1b}[0m\r\n")
